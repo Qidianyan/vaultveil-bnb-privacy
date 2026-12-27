@@ -8,6 +8,7 @@ self.onmessage = async ({ data: { op, args, tfhe } }) => {
         /* @vite-ignore */ url
       )) as typeof import("tfhe");
       await lib.default();
+      self.postMessage({ progress: "runtime-ready" });
       s = await session(lib);
     }
     const value = op === "init" ? "" : await s.action(op, args);

@@ -138,6 +138,10 @@ function call(op: string, ...args: string[]): Promise<string> {
         Error("TFHE unavailable · check secure context and isolation headers"),
       );
     worker.onmessage = ({ data }) => {
+      if (op === "init" && data.progress === "runtime-ready") {
+        notify("Generating a private TFHE key on this device…", "wait");
+        return;
+      }
       if (data.error) return reject(Error(data.error));
       rows = data.rows;
       auditor = data.auditor;
@@ -485,7 +489,7 @@ async function run(op: string, args: string[] = []) {
       : op === "chain"
         ? "Waiting for wallet or testnet confirmation…"
         : op === "init"
-          ? "Generating a private TFHE key…"
+          ? "Loading TFHE for this session… The first download may take a minute."
           : "Processing · " + op + "…",
     "wait",
   );
