@@ -1,1 +1,0 @@
-export{b as secp256k1}from"./viem-client-ZLH9z8hO.js";

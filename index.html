@@ -6,11 +6,11 @@
     <meta name="theme-color" content="#0B0D10" />
     <title>VaultVeil — Confidential procurement</title>
     <link rel="icon" href="data:," />
-    <script type="module" crossorigin src="./assets/index-D20G5iv5.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/ethers-BKdhMDb0.js">
-    <link rel="modulepreload" crossorigin href="./assets/disposable-ytE_SXyd.js">
-    <link rel="modulepreload" crossorigin href="./assets/viem-client-ZLH9z8hO.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-CAEQpR80.css">
+    <script type="module" crossorigin src="./assets/index-Di6xZfGg.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/network-CGHhdQZV.js">
+    <link rel="modulepreload" crossorigin href="./assets/commands-PGCPVHpI.js">
+    <link rel="modulepreload" crossorigin href="./assets/preload-DVGy2Y_0.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-BvP7VybW.css">
   </head>
   <body>
     <header>
@@ -42,7 +42,23 @@
         <canvas id="seal" aria-hidden="true"></canvas>
       </section>
       <nav></nav>
-      <div id="notice" role="status" aria-live="polite">Loading VaultVeil…</div>
+      <div class="statusbar">
+        <details id="engine">
+          <summary><span id="phase">Starting session…</span></summary>
+          <div id="diagnostics">
+            <p id="runtime"></p>
+            <p id="checks"></p>
+            <p>
+              Session comparisons use a local key. BSC proofs and signed
+              disclosures are separate.
+            </p>
+          </div>
+        </details>
+        <button id="retry" hidden>Retry session</button>
+        <div id="notice" role="status" aria-live="polite">
+          Loading VaultVeil…
+        </div>
+      </div>
       <div id="desk"></div>
       <footer>
         <span id="context"></span

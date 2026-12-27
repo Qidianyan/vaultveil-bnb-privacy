@@ -1,0 +1,1 @@
+import{d as e,h as n,t}from"./ethers-BKdhMDb0.js";function r(){return new t(new e(n(32)))}export{r as t};
