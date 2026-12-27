@@ -1,3 +1,4 @@
+import { disposable } from "../packages/disposable.ts";
 import { TestnetProvider } from "../packages/rpc.ts";
 import { MemoryStorage, ZamaSDK } from "@zama-fhe/sdk";
 import { web } from "@zama-fhe/sdk/web";
@@ -49,12 +50,12 @@ export async function initFhevmRuntime() {
 }
 
 // No injected provider, user data or transaction is involved in this check.
-import { Contract, Wallet, dataLength } from "ethers";
+import { Contract, dataLength } from "ethers";
 import { token, executor } from "../packages/network.ts";
 export async function verifyLiveInput() {
   const url = "https://bsc-testnet-rpc.publicnode.com";
   const provider = new TestnetProvider(url);
-  const participant = Wallet.createRandom().connect(provider);
+  const participant = disposable().connect(provider);
   let sdk: ZamaSDK | undefined;
   try {
     if ((await provider.getNetwork()).chainId !== 97n)

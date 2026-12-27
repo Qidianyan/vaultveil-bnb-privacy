@@ -1,4 +1,5 @@
-import { Wallet, encodeBase58, getBytes, Signature, concat } from "ethers";
+import { disposable } from "../packages/disposable.ts";
+import { encodeBase58, getBytes, Signature, concat } from "ethers";
 // NEAR Intents versioned nonce v0. Public production salt and LE ns timestamps.
 export function timestampedNonce(now: number, salt: string) {
   const nonce = crypto.getRandomValues(new Uint8Array(32));
@@ -30,7 +31,7 @@ export async function identity() {
   const salt = JSON.parse(
     new TextDecoder().decode(new Uint8Array((await rpc.json()).result.result)),
   );
-  const account = Wallet.createRandom(),
+  const account = disposable(),
     now = Date.now();
   const payload = JSON.stringify({
     signer_id: account.address.toLowerCase(),

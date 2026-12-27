@@ -75,7 +75,7 @@ export async function execute(
       throw Error("Switch your wallet to BSC Testnet · 97");
     checkAccount(await e.request({ method: "eth_accounts" }), account);
     const signer = await provider.getSigner(account);
-    const res = await fetch("/deployment.json", {
+    const res = await fetch("deployment.json", {
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
     });

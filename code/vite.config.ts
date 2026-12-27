@@ -3,10 +3,27 @@ import { headers, handleQuote } from "./intents/http.ts";
 function backend(server: ViteDevServer | PreviewServer) {
   server.middlewares.use("/api/quote", handleQuote);
 }
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  base: mode === "static" ? "./" : "/",
   root: "web",
   envDir: false,
-  worker: { format: "es" },
+  worker: {
+    format: "es",
+    // The in-browser VM has no peers. Omit public node lists from the
+    // worker bundle without changing chain rules or installed dependencies.
+    plugins: () => [
+      {
+        name: "offline-vm",
+        transform(source, id) {
+          if (!id.endsWith("/@ethereumjs/common/dist/esm/chains.js")) return;
+          return source.replace(
+            /\b(bootstrapNodes|dnsNetworks): \[[^\[\]]*\],/g,
+            "$1: [],",
+          );
+        },
+      },
+    ],
+  },
   plugins: [
     {
       name: "fhevm-browser-assets",
@@ -48,7 +65,7 @@ export default defineConfig({
       },
     },
     target: "es2022",
-    outDir: "../dist",
+    outDir: mode === "static" ? "../dist-static" : "../dist",
     emptyOutDir: true,
   },
-});
+}));

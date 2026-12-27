@@ -144,7 +144,14 @@ function call(op: string, ...args: string[]): Promise<string> {
       address = data.address;
       resolve(data.value);
     };
-    worker.postMessage({ op, args });
+    worker.postMessage({
+      op,
+      args,
+      tfhe:
+        op === "init"
+          ? new URL("tfhe/tfhe.js", document.baseURI).href
+          : undefined,
+    });
   });
 }
 function notify(msg: string, state = "ok") {
@@ -259,11 +266,13 @@ function intents() {
             "link",
           ) +
           "</div>") +
-    (route
-      ? '<hr class="rule"><p>Requesting a quote shares the amount with the server and 1Click. The supplier identity stays local. No public fallback.</p><div class="sub">' +
-        button("quote", "Request private quote", "arrow-right") +
-        "</div>"
-      : "")
+    (route && import.meta.env.MODE === "static"
+      ? '<hr class="rule"><p>Local preparation only. This static site has no quote server.</p>'
+      : route
+        ? '<hr class="rule"><p>Requesting a quote shares the amount with the server and 1Click. The supplier identity stays local. No public fallback.</p><div class="sub">' +
+          button("quote", "Request private quote", "arrow-right") +
+          "</div>"
+        : "")
   );
 }
 function evidence() {
@@ -532,7 +541,9 @@ async function run(op: string, args: string[] = []) {
           "Prepared · " +
           (privateAmount !== undefined ? "BSC receipt" : choice);
       } else {
-        const res = await fetch("/api/quote", {
+        if (import.meta.env.MODE === "static")
+          throw Error("Quote server unavailable on this static site");
+        const res = await fetch("api/quote", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ amount }),

@@ -33,6 +33,8 @@
     "compile": "node scripts/compile.mjs && node scripts/vendor.mjs",
     "dev": "npm run compile && node --env-file-if-exists=.env node_modules/vite/bin/vite.js",
     "build": "npm run compile && tsc --noEmit && vite build",
+    "build:static": "npm run compile && tsc --noEmit && vite build --mode static",
+    "test:static": "npm run build:static && node tests/static-https.mjs",
     "preview": "node --env-file-if-exists=.env node_modules/vite/bin/vite.js preview",
     "test": "npm run compile && node --test --test-concurrency=1 tests/*.test.mjs",
     "e2e": "node tests/browser.mjs",

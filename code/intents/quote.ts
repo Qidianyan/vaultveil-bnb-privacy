@@ -1,4 +1,4 @@
-import { Wallet } from "ethers";
+import { disposable } from "../packages/disposable.ts";
 import { identity } from "./identity.ts";
 const endpoint = "https://1click.chaindefuser.com/v0";
 export const origin =
@@ -9,8 +9,8 @@ export function buildQuote(micros: bigint) {
     throw Error("A positive USDC amount is required");
   // Disposable destinations. This adapter cannot request deposit addresses.
   return {
-    refundTo: Wallet.createRandom().address,
-    recipient: Wallet.createRandom().signingKey.compressedPublicKey.slice(4),
+    refundTo: disposable().address,
+    recipient: disposable().signingKey.compressedPublicKey.slice(4),
     dry: true,
     swapType: "EXACT_INPUT",
     originAsset: origin,

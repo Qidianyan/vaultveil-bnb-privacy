@@ -1,9 +1,9 @@
 import { session } from "../packages/session.ts";
 let s: Awaited<ReturnType<typeof session>>;
-self.onmessage = async ({ data: { op, args } }) => {
+self.onmessage = async ({ data: { op, args, tfhe } }) => {
   try {
     if (op === "init") {
-      const url = "/tfhe/tfhe.js";
+      const url: string = tfhe;
       const lib = (await import(
         /* @vite-ignore */ url
       )) as typeof import("tfhe");
