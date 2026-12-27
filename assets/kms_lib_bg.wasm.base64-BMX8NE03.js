@@ -1,0 +1,1 @@
+var e=await fetch(new URL(`tkmsWasmBase64-DMr8SDks.txt`,import.meta.url).href);if(!e.ok)throw Error(`Missing WASM asset`);var t=await e.text(),n=!0,r=`gzip`;export{t as tkmsWasmBase64,r as tkmsWasmBase64CompressionFormat,n as tkmsWasmBase64IsGzipped};

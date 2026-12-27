@@ -1,0 +1,1 @@
+var e=await fetch(new URL(`tfheWasmBase64-BYw7k4It.txt`,import.meta.url).href);if(!e.ok)throw Error(`Missing WASM asset`);var t=await e.text(),n=!0,r=`gzip`;export{t as tfheWasmBase64,r as tfheWasmBase64CompressionFormat,n as tfheWasmBase64IsGzipped};
