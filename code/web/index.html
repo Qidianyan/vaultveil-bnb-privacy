@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0B0D10" />
+    <title>VaultVeil — Confidential procurement</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <svg
+            viewBox="0 0 40 40"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+          >
+            <path
+              d="M2 6h9l10 20L31 6h7L20 38zM15 6h11l-5.5 11zM6 10l14 25 14-25"
+            /></svg
+          >VaultVeil
+        </div>
+        <div class="tools">
+          <button id="mode"></button><button id="wallet">Connect wallet</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero">
+        <div>
+          <div class="eyebrow" id="chapter"></div>
+          <h1></h1>
+          <p id="intro"></p>
+        </div>
+        <canvas id="seal" aria-hidden="true"></canvas>
+      </section>
+      <nav></nav>
+      <div id="notice" role="status" aria-live="polite">
+        Generating a private TFHE key…
+      </div>
+      <div id="desk"></div>
+      <footer>
+        <span id="context"></span
+        ><a
+          href="https://www.publiccontractsscotland.gov.uk/search/show/search_view.aspx?ID=DEC436333"
+          target="_blank"
+          rel="noreferrer"
+          >Source · Public Contracts Scotland ↗</a
+        >
+      </footer>
+    </main>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+# Keep application code and release notes only. Research captures stay private.
+/*
+!/.gitignore
+!/code/
+!/materials/
+/materials/*
+!/materials/HackQuest_Submission_Package.md
+!/materials/Demo_Video_Script_3Min.md
+!/materials/X_Launch_Thread.md
+!/materials/check_alignment.py
+!/materials/ROUND_CODEX_2.md
+!/materials/evidence/
+/materials/evidence/*
+!/materials/evidence/round2/
+/materials/evidence/round2/*
+!/materials/evidence/round2/*.txt
+!/materials/evidence/round2/*.sha256
+!/materials/evidence/round2/*.json
+!/materials/evidence/round2/*.png
+!/materials/verify_delivery.py

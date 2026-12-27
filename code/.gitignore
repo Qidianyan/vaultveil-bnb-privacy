@@ -1,0 +1,16 @@
+node_modules/
+dist/
+artifacts/
+.env*
+!.env.example
+*.log
+web/public/zama/
+deployment.json
+.DS_Store
+web/public/tfhe/
+web/public/workerHelpers.js
+
+hardhat-artifacts/
+hardhat-cache/
+deployment.lock
+deployment.json.tmp

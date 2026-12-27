@@ -1,0 +1,23 @@
+import { session } from "../packages/session.ts";
+let s: Awaited<ReturnType<typeof session>>;
+self.onmessage = async ({ data: { op, args } }) => {
+  try {
+    if (op === "init") {
+      const url = "/tfhe/tfhe.js";
+      const lib = (await import(
+        /* @vite-ignore */ url
+      )) as typeof import("tfhe");
+      await lib.default();
+      s = await session(lib);
+    }
+    const value = op === "init" ? "" : await s.action(op, args);
+    self.postMessage({
+      value,
+      rows: s.rows,
+      auditor: s.auditor,
+      address: s.address,
+    });
+  } catch (e) {
+    self.postMessage({ error: (e as Error).message });
+  }
+};
