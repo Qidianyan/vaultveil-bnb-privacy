@@ -1,3 +1,9 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+const runtimeHash = createHash("sha256");
+for (const file of ["tfhe.js", "tfhe_bg.wasm"])
+  runtimeHash.update(readFileSync("node_modules/tfhe/" + file));
+const version = runtimeHash.digest("hex").slice(0, 16);
 import { defineConfig, type ViteDevServer, type PreviewServer } from "vite";
 import { headers, handleQuote } from "./intents/http.ts";
 function backend(server: ViteDevServer | PreviewServer) {
@@ -7,6 +13,7 @@ export default defineConfig(({ mode }) => ({
   base: mode === "static" ? "./" : "/",
   root: "web",
   envDir: false,
+  define: { __TFHE_VERSION__: JSON.stringify(version) },
   worker: {
     format: "es",
     // The in-browser VM has no peers. Omit public node lists from the
@@ -58,6 +65,11 @@ export default defineConfig(({ mode }) => ({
       output: {
         codeSplitting: {
           groups: [
+            {
+              name: "preload",
+              test: /preload-helper|vite.preload/i,
+              priority: 80,
+            },
             { name: "ethers", test: /node_modules\/ethers\//, priority: 30 },
             { name: "viem-client", test: /node_modules\/viem\//, priority: 20 },
           ],

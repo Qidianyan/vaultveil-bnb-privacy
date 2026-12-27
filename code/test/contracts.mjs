@@ -227,3 +227,57 @@ test("verified runtime manifest matches both frontend copies", async () => {
   );
   assert.equal(await rpc.getTransactionCount(w.address), 5);
 });
+
+test("only the institution manages delegation, recovery and disclosure", async () => {
+  for (const [contract, method, args] of [
+    [treasury, "pause", []],
+    [treasury, "recover", [ZeroHash, "0x"]],
+    [treasury, "configure", [supplier.address, ZeroHash, ZeroHash, "0x"]],
+    [audit, "disclose", [id("none"), supplier.address]],
+    [auction, "accredit", [supplier.address, true]],
+  ])
+    await assert.rejects(
+      contract.connect(supplier)[method].staticCall(...args),
+      /institution only/,
+    );
+  assert.equal(await treasury.agent(), ZeroAddress);
+});
+test("paused treasury accepts neither invoice nor procurement processing", async () => {
+  await (await treasury.pause()).wait();
+  for (const [op, args] of [
+    ["spend", [id("invoice"), supplier.address, ZeroHash, "0x"]],
+    ["settle", [id("lot"), supplier.address]],
+  ])
+    await assert.rejects(
+      treasury.connect(supplier)[op].staticCall(...args),
+      /agent only/,
+    );
+  assert.equal(await treasury.agent(), ZeroAddress);
+});
+test("absent encrypted input cannot configure a policy or consume a lot", async () => {
+  const key = id("no input");
+  const { timestamp } = await rpc.getBlock("latest");
+  await assert.rejects(
+    auction.open.staticCall(key, timestamp + 100, ZeroHash, "0x"),
+    /fresh proof/,
+  );
+  await assert.rejects(
+    treasury.configure.staticCall(supplier.address, ZeroHash, ZeroHash, "0x"),
+    /input replay/,
+  );
+  assert.equal((await auction.lots(key)).deadline, 0n);
+  assert.equal(await treasury.single(), ZeroHash);
+  assert.equal(await treasury.daily(), ZeroHash);
+});
+test("archive grants apply only to the named receipt and auditor", async () => {
+  const keys = [id("alpha"), id("beta"), id("private")];
+  await (
+    await archive.commit(keys, ["0x11", "0x22", "0x33"], [true, true, false])
+  ).wait();
+  await (await archive.grant(keys[0], supplier.address)).wait();
+  assert.equal(await archive.granted(keys[0], supplier.address), true);
+  for (const k of keys.slice(1))
+    assert.equal(await archive.granted(k, supplier.address), false);
+  await assert.rejects(archive.grant.staticCall(keys[2], supplier.address));
+  await assert.rejects(archive.grant.staticCall(keys[0], supplier.address));
+});

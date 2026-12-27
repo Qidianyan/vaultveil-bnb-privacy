@@ -1,28 +1,12 @@
-// Serve only the static output. No Vite server, quote proxy or public RPC.
+// Isolated HTTPS. No external RPC or quote requests.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { X509Certificate, createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createServer } from "node:https";
-import { tmpdir } from "node:os";
-import { extname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join, extname } from "node:path";
 import { chromium } from "playwright";
-
+import { certificate, staticFiles } from "./https-fixture.mjs";
 const root = "dist-static";
-const types = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css",
-  ".js": "text/javascript",
-  ".json": "application/json",
-  ".wasm": "application/wasm",
-  ".woff2": "font/woff2",
-  ".txt": "text/plain",
-};
-const files = new Map();
-for (const file of readdirSync(root, { recursive: true })) {
-  if (Object.hasOwn(types, extname(file)))
-    files.set(file.replaceAll("\\", "/"), readFileSync(join(root, file)));
-}
+const { types, files } = staticFiles(root);
 const [pattern, ...lines] = readFileSync(join(root, "_headers"), "utf8")
   .trim()
   .split(/\r?\n/);
@@ -37,43 +21,9 @@ assert.equal(headers["Cross-Origin-Opener-Policy"], "same-origin");
 assert.equal(headers["Cross-Origin-Embedder-Policy"], "require-corp");
 assert.equal(headers["X-Content-Type-Options"], "nosniff");
 
-const dir = mkdtempSync(join(tmpdir(), "vaultveil-tls-"));
+const { pin, tls } = certificate();
 let browser;
 try {
-  const secret = join(dir, "key.pem"),
-    pub = join(dir, "cert.pem");
-  execFileSync(
-    "openssl",
-    [
-      "req",
-      "-x509",
-      "-nodes",
-      "-newkey",
-      "ec",
-      "-pkeyopt",
-      "ec_paramgen_curve:P-256",
-      "-days",
-      "1",
-      "-subj",
-      "/CN=localhost",
-      "-addext",
-      "subjectAltName=IP:127.0.0.1",
-      "-keyout",
-      secret,
-      "-out",
-      pub,
-    ],
-    { stdio: "pipe" },
-  );
-  const tls = { key: readFileSync(secret), cert: readFileSync(pub) };
-  const pin = createHash("sha256")
-    .update(
-      new X509Certificate(tls.cert).publicKey.export({
-        type: "spki",
-        format: "der",
-      }),
-    )
-    .digest("base64");
   const launch = {
     headless: true,
     args: ["--ignore-certificate-errors-spki-list=" + pin],
@@ -170,11 +120,23 @@ try {
       await click("Audit");
       await p.selectOption("#records", { label: "Receipt Award" });
       await click("Verify access", /Access denied/);
+      assert.match(
+        await p.locator(".permissions").innerText(),
+        /Auditor\s+Denied/i,
+      );
       await click("Grant access", /Grant confirmed/);
+      assert.match(
+        await p.locator(".permissions").innerText(),
+        /Auditor\s+Granted/i,
+      );
       await click("Verify access", /verified/);
       assert.equal(await p.locator("#plain").innerText(), "4.0 units");
       await p.selectOption("#records", { index: 2 });
       await click("Verify access", /Access denied/);
+      assert.match(
+        await p.locator(".permissions").innerText(),
+        /Auditor\s+Denied/i,
+      );
       assert.equal(await p.locator("#plain").count(), 0);
       await click("Intents");
       await p.selectOption("#records", { label: "Receipt Award" });
@@ -201,5 +163,4 @@ try {
   }
 } finally {
   await browser?.close();
-  rmSync(dir, { recursive: true, force: true });
 }

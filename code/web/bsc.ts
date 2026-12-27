@@ -1,3 +1,4 @@
+import { fields, type Command } from "./commands";
 import {
   BrowserProvider,
   Contract,
@@ -9,10 +10,11 @@ import {
 } from "ethers";
 import { formatTestAmount } from "../packages/asset.ts";
 import abi from "../artifacts/abi.json";
-import { token } from "../packages/network.ts";
+import { token, config } from "../packages/network.ts";
 import { positive } from "../packages/session.ts";
 import {
   checkAccount,
+  checkedInputs,
   requireTestnet,
   sessionProvider,
   validateFields,
@@ -28,6 +30,14 @@ function injected() {
   if (!e) throw Error("No injected wallet. Install an EVM wallet to use BSC.");
   return e;
 }
+export async function switchTestnet() {
+  const raw = injected();
+  await raw.request({
+    method: "wallet_switchEthereumChain",
+    params: [{ chainId: "0x61" }],
+  });
+  requireTestnet(await raw.request({ method: "eth_chainId" }));
+}
 export async function connect() {
   const raw = injected();
   requireTestnet(await raw.request({ method: "eth_chainId" }));
@@ -39,26 +49,6 @@ export async function connect() {
   checkAccount(await raw.request({ method: "eth_accounts" }), account);
   return account;
 }
-export const fields = {
-  accredit: ["Supplier address"],
-  removeBidder: ["Supplier address"],
-  revoke: ["Supplier address"],
-  recover: ["Amount"],
-  inspect: ["Lot reference"],
-  open: ["Lot reference", "Ceiling", "Minutes"],
-  bid: ["Lot reference", "Bid"],
-  close: ["Lot reference"],
-  award: ["Lot reference"],
-  configure: ["Agent address", "Per payment", "Daily limit"],
-  approveVendor: ["Supplier address"],
-  spend: ["Invoice reference", "Supplier address", "Amount"],
-  settle: ["Lot reference", "Supplier address"],
-  disclose: ["Receipt ID", "Auditor address"],
-  decrypt: ["Receipt ID"],
-  pause: [],
-  fund: ["Amount"],
-} as const;
-export type Command = keyof typeof fields;
 export async function execute(
   command: Command,
   values: string[],
@@ -119,6 +109,11 @@ export async function execute(
       return createSession(signer, e);
     }
     async function input(contract: Contract, ...amounts: string[]) {
+      const scope = {
+        contract: String(contract.target),
+        sender: signer.address,
+        count: amounts.length,
+      };
       const f = await fhe();
       try {
         const { encryptedValues, inputProof } = await f.encrypt({
@@ -129,13 +124,17 @@ export async function execute(
           contractAddress: String(contract.target) as `0x${string}`,
           userAddress: signer.address as `0x${string}`,
         });
-        if (
-          encryptedValues.length !== amounts.length ||
-          !inputProof ||
-          inputProof === "0x"
-        )
-          throw Error("Incomplete proof");
-        return [...encryptedValues, inputProof];
+        checkAccount(await e.request({ method: "eth_accounts" }), account);
+        return checkedInputs(
+          scope,
+          {
+            contract: String(contract.target),
+            sender: account,
+            chain: await e.request({ method: "eth_chainId" }),
+          },
+          encryptedValues,
+          inputProof,
+        );
       } finally {
         f.terminate();
       }
@@ -256,6 +255,32 @@ export async function execute(
       case "disclose":
         tx = await audit.disclose(a, getAddress(b));
         break;
+      case "access": {
+        const handle = await audit.receipt(a);
+        if (!BigInt(handle)) throw Error("No handle for this receipt");
+        const acl = new Contract(
+          config.aclContractAddress,
+          ["function persistAllowed(bytes32,address) view returns(bool)"],
+          provider,
+        );
+        const [owner, reader, registry] = await Promise.all(
+          [owners[1], account, audit.target].map((addr) =>
+            acl.persistAllowed(handle, addr),
+          ),
+        );
+        const status = (yes: boolean) => (yes ? "allowed" : "denied");
+        return (
+          "Persistent ACL · institution " +
+          status(owner) +
+          " · connected account " +
+          status(reader) +
+          " · registry " +
+          status(registry) +
+          " · handle " +
+          handle +
+          " · no KMS request"
+        );
+      }
       case "decrypt":
         return (
           formatTestAmount(

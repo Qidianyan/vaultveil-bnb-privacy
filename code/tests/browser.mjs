@@ -186,6 +186,38 @@ try {
     console.log(await status.textContent());
   }
   assert.deepEqual(errors, []);
+  await p.reload();
+  await p.waitForSelector('#engine[data-state="ready"]');
+  await click("Run example");
+  await match(/Example sealed/);
+  await click("Read award");
+  assert.match(await p.locator("#plain").textContent(), /Offer 02 · 4.0/);
+  await click("Audit");
+  await p.selectOption("#records", { label: "Receipt Award" });
+  await click("Verify access");
+  await match(/Access denied/);
+  await click("Grant access");
+  await click("Verify access");
+  assert.equal(await p.locator("#plain").textContent(), "4.0 units");
+  if (process.env.CAPTURES)
+    await p.screenshot({
+      path: process.env.CAPTURES + "/grant-360.png",
+      fullPage: true,
+    });
+  await p.selectOption("#records", { label: "Receipt Example" });
+  await click("Verify access");
+  await match(/Access denied/);
+  await click("Intents");
+  await p.selectOption("#records", { label: "Receipt Award" });
+  await click("Prepare locally");
+  await match(/Prepared/);
+  await click("BSC");
+  await click("Switch wallet to 97");
+  await match(/No injected wallet/);
+  assert.deepEqual(errors, []);
+  console.log(
+    "One-click local example, scoped access, NEAR preparation and absent wallet passed",
+  );
   await walletFlow(browser);
 } finally {
   await browser?.close();

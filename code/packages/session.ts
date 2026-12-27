@@ -27,6 +27,7 @@ export type RecordRow = {
   digest: string;
   cipher: string;
   receipt: boolean;
+  granted?: boolean;
 };
 export async function session(lib: Library) {
   const { TfheConfigBuilder, TfheClientKey, CompressedFheUint64 } = lib;
@@ -152,6 +153,7 @@ export async function session(lib: Library) {
         if (!receiptKey || !(await vault.granted(a)))
           throw Error("Grant not confirmed");
         grants.set(a, receiptKey);
+        rows.find((r) => r.name === a)!.granted = true;
         return tx;
       } else if (op === "audit") {
         if (!(await vault.granted(a)))

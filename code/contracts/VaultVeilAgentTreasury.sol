@@ -143,17 +143,17 @@ contract VaultVeilAgentTreasury is Institution {
         consumed[id] = true;
         uint256 date = block.timestamp / 1 days;
         euint64 prior = spent[date];
-        if (euint64.unwrap(prior) == 0) prior = FHE.asEuint64(0);
+        euint64 zero = FHE.asEuint64(0);
+        if (euint64.unwrap(prior) == 0) prior = zero;
         // Check both sides of subtraction in case the day's limit was reduced.
         ebool room = FHE.and(
             FHE.le(prior, daily),
             FHE.le(amount, FHE.sub(daily, prior))
         );
-        ebool ok = FHE.and(
-            room,
-            FHE.and(FHE.gt(amount, 0), FHE.le(amount, single))
-        );
-        euint64 permitted = FHE.select(ok, amount, FHE.asEuint64(0));
+        // A zero request already selects zero on either branch. No positive
+        // status is emitted. The transfer and receipt still execute for all.
+        ebool ok = FHE.and(room, FHE.le(amount, single));
+        euint64 permitted = FHE.select(ok, amount, zero);
         FHE.allowTransient(permitted, address(token));
         euint64 actual = token.confidentialTransfer(vendor, permitted);
         require(

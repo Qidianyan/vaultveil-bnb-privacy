@@ -179,6 +179,23 @@ export async function walletFlow(browser) {
         await audit.disclosed(receipt(payment), auditor.address),
         false,
       );
+      await select(auditor);
+      await page.selectOption("#commands", "access");
+      for (const [tx, allowed] of [
+        [award, "allowed"],
+        [payment, "denied"],
+      ]) {
+        await page.fill("form input", receipt(tx));
+        await click("Check receipt ACL");
+        await match(/Wallet operation complete/);
+        assert.ok(
+          (await page.locator("#log").textContent()).includes(
+            "connected account " + allowed,
+          ),
+        );
+      }
+      console.log("Auditor persistent ACL readback · allowed then denied");
+      await select(key);
       await run("pause", "Pause agent");
       console.log(
         "Two handles, one scoped grant. No decryption or positive transfer inferred.",

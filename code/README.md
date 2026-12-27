@@ -17,7 +17,9 @@ Three of the four [HackQuest](https://www.hackquest.io/hackathons/BNB-Privacy-Ha
 | X post introducing the product | Draft awaiting founder approval. No permalink yet. |
 | Video pitch | [Watch the 160-second English walkthrough](https://youtu.be/J43zLQMYWVw) · unlisted YouTube video · local master `materials/VaultVeil_Demo_3Min.mp4` |
 
-**Try it without funds.** Wait for “Local EVM” on the Auction tab. Select Decrypt to reveal the public £50,700 reference, then Hide. Enter a ceiling of 5 and offers of 4.5 and 4. Close the lot and read the award. Open Treasury and set limits of 5 and 10. Evaluate the award and an invoice for 6. In Audit, grant only Receipt Award and verify that the invoice stays sealed. In Intents, select Receipt Award to prepare a route locally. Reloading clears this exercise.
+**Round 5 is local until published.** The existing website and film predate this build. In the new build, navigate or type while the worker loads. Open the TFHE indicator for download size, isolation status, elapsed time and archive checks. Only a successful reference readback enables encryption actions. Choose **Run example** on a fresh Auction to seal a practice lot, compare two offers, apply a policy and create two receipts. Choose Read award, then compare Receipt Award and Receipt Example in Audit. Try Verify access before and after granting only the first. In Intents, prepare a route from Receipt Award. All values in this shortcut are disclosed practice inputs. Manual entry remains available.
+
+**Try it manually without funds.** Wait for “Local EVM” on the Auction tab. Select Decrypt to reveal the public £50,700 reference, then Hide. Enter a ceiling of 5 and offers of 4.5 and 4. Close the lot and read the award. Open Treasury and set limits of 5 and 10. Evaluate the award and an invoice for 6. In Audit, grant only Receipt Award and verify that the invoice stays sealed. In Intents, select Receipt Award to prepare a route locally. Reloading clears this exercise.
 
 **What the 160-second recording proves.** Playwright drove five disposable identities on an in-process Hardhat fork of BSC Testnet block 150841808. The buyer entered a ceiling of 5, suppliers bid 4.5 and 4, and the agent processed both suppliers and a separate invoice of 6. Only the second supplier's receipt was granted. The recording cuts waiting time and advances the fork clock. A separate browser Session EVM demonstrates local decisions and the auditor's denied, granted and denied reads. These values come from a trusted local worker. The fork was unfunded. Public chain-97 deployment, funded reconciliation and signed public KMS reads remain unverified. All transaction identifiers shown are local.
 
@@ -50,6 +52,16 @@ For [Cloudflare Pages](https://developers.cloudflare.com/pages/configuration/hea
 
 Use the local tabs to exercise the static site without an account. The static build omits the online quote action. Check connection and Verify test input require internet access. BSC wallet operations require a matching verified public deployment manifest alongside the index. This delivery has none. After any future authorized deployment, verify the release first, rebuild the static site and compare its deployment.json byte for byte with the verified manifest. Never copy the private journal into a public directory.
 
+### Recheck first interaction
+
+Use `PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright install chromium webkit` if the engines are missing. After building, run `npm run test:startup` for fresh browser processes on loopback HTTPS without isolation headers. The default harness delays the WASM response by 2.5 seconds. It measures an actual Treasury input, checks navigation and completion, and injects a separate 503 on mobile to test retry. Use `HOLD_MS=0 npm run test:startup` without the delay. Optional `BASELINE` and `STATIC_ROOT` point to an earlier static directory and an extracted candidate. `CAPTURES` selects the output directory.
+
+The [local startup comparison](../materials/evidence/round5/startup-chromium-webkit-2500.json) recorded 677–1,189 ms to first input with the forced WASM delay. In a separate [360 px Chrome run](../materials/evidence/round5/transfer.json), `node tests/transfer.mjs` capped aggregate response bodies at 500,000 bytes per second with 80 ms per response and a ten-minute asset cache. The new build accepted input at 465 ms and completed verification at 3,932 ms on the cold visit. The repeat visit only fetched HTML. For each scenario these are single loopback observations. The published build has not changed.
+
+The entry module defers wallet, SDK, EVM and routing code. A small worker loads the session VM, TFHE glue and streaming WASM concurrently. Glue and WASM share a content-derived URL revision. Normal HTTP caching remains host-controlled. The key and receipts live only in memory. No service worker, automatic reload, cached session key or other persistent decryption capability is installed. The worker uses no Rayon thread pool. A non-isolated browser may lack the necessary WASM features. A download failure gates session writes and exposes Retry session. Inspect console and network evidence for the target host before publishing. The local test timings do not measure the public website.
+
+Use `python3 scripts/pack-static.py` only for the tested session-only build. It verifies every extracted byte and creates the ZIP, SHA-256 and file inventory in materials. A deployment manifest requires a separately verified release.
+
 ## Two execution environments
 
 | Property | Session EVM | BSC Testnet |
@@ -62,7 +74,26 @@ Use the local tabs to exercise the static site without an account. The static bu
 
 The local operator controls the worker. Local mode is useful for exploring behavior with test inputs. It cannot protect a supplier from a malicious session operator. Reloading destroys session state. The first ciphertext encodes the published £50,700 reference amount for [PPE 8036](https://www.publiccontractsscotland.gov.uk/search/show/search_view.aspx?ID=DEC436333). This was a direct award. The subsequent auction is a new exercise with user inputs. No historical competing offers, FX rate, suppliers or customer relationship are implied.
 
+## Confidentiality and accounting checks
+
+| Evidence | Meaning | Limit |
+|---|---|---|
+| Local TFHE inspector | The worker seals the public reference, commits it to the Session EVM, retrieves the bytes, verifies their digest and decrypts the expected value. The auditor indicator changes after grant readback. | The session operator controls the worker. The role indicators describe application reads. |
+| BSC → Check receipt ACL | Reads the persistent Zama ACL for the institution, connected account and registry against the selected handle. | Permission alone does not establish KMS success. Decrypt receipt is a separate signed request. |
+| Input handling | The UI checks the active context, number and encoding of handles. Contracts reject empty or previously consumed inputs and use FHE.fromExternal. | Only the host verifier validates the cryptographic proof. Local encoding tests do not certify its soundness. |
+| Spending | The policy selects the requested amount or zero. The accumulator adds the ERC-7984 return value and the receipt derives from that same value. A request consumes its identifier even if the result is zero. | Only the pinned token is supported. Correct accounting assumes a compliant transfer no greater than the authorized amount. |
+
+The zero-amount path still calls the token. Selecting zero on either branch permits removing the positive comparison and one Boolean conjunction. A single trivial encryption of zero serves both initialization and selection on the first request of a UTC day. The transaction guard uses Cancun transient storage and explicitly clears on successful exit. This suite requires EIP-1153 and a fresh deployment. Never upgrade an existing storage layout in place with these artifacts.
+
+Run `npm run bench:97` from a full clone with baseline commit `52458b6` available. The benchmark compiles the baseline with the same settings, checks remote code, uses an in-process fork and repeats the workload after snapshot restoration with identical action calldata and timestamps. It needs RPC and relayer access. Deployment calldata necessarily differs. The measurement includes receipt gas and executor / ACL event counts. It excludes off-chain computation fees, HCU pricing and user KMS latency.
+
+At fork block 150941660, first settlement used 835,190 gas versus 879,620 previously. Subsequent settlement used 830,675 versus 864,630. The same-day invoice used 936,984 versus 969,032. Pause rose to 23,351 from 22,848. The [paired gas receipts summary](../materials/evidence/round5/gas.json) includes all operations. Per-run gas varies with calldata and state.
+
+With Python and `z3-solver==5.5.0.0` installed, run `python3 tests/policy-proof.py`. It checks 12 unsigned bit-vector properties of the decision rules including tied bids, tightening limits, zero and partial transfers, and a widened reference sum. The model assumes correct FHE primitives. It does not verify compiled bytecode, cryptography or token implementation.
+
 ## BSC deployment and verification
+
+Choose BSC to open the chain controls. Switch wallet to 97 requests an explicit wallet network change and checks the resulting chain ID. Connect wallet separately. Signing and contract actions require the verified manifest. For an authorized release only, `npm run deploy:97` combines the deploy and verify commands below. It does not publish the website.
 
 ### Asset identity on chain 97
 

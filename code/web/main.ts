@@ -1,3 +1,4 @@
+declare const __TFHE_VERSION__: string;
 import "@fontsource-variable/manrope/index.css";
 import "@fontsource/instrument-serif/latin-400.css";
 import "@fontsource/instrument-serif/latin-400-italic.css";
@@ -21,10 +22,10 @@ import {
   ArrowLeftRight,
 } from "lucide";
 import { settlement } from "../packages/network.ts";
-import { formatUnits } from "ethers";
+
 import { engrave } from "./seal";
-import { fields, execute, connect, runtimeCheck, type Command } from "./bsc";
-import { checkRoute, buildQuote } from "../intents/quote.ts";
+import { fields, type Command } from "./commands";
+
 import type { RecordRow } from "../packages/session.ts";
 const icons = {
   Landmark,
@@ -127,10 +128,47 @@ let tab = 0,
   grantTx = "";
 const has = (name: string) => rows.some((r) => r.name === name);
 const short = (s: string) => s.slice(0, 7) + "…" + s.slice(-5);
-const money = (s: string) => formatUnits(s, 6);
-const worker = new Worker(new URL("./worker.ts", import.meta.url), {
-  type: "module",
-});
+const money = (s: string) => {
+  const n = BigInt(s);
+  return (
+    String(n / 1000000n) +
+    "." +
+    (n % 1000000n).toString().padStart(6, "0").replace(/0+$/, "").padEnd(1, "0")
+  );
+};
+let state: "warming" | "ready" | "failed" = "warming";
+let worker: Worker;
+let transferred = 0;
+let started = 0;
+function phase(label: string) {
+  $("#phase").textContent = label;
+  $("#engine").dataset.state = state;
+  $("#runtime").textContent =
+    "TFHE-rs · " +
+    transferred.toLocaleString("en-US") +
+    " WASM bytes · " +
+    (crossOriginIsolated ? "isolated" : "non-isolated") +
+    " · " +
+    ((performance.now() - started) / 1000).toFixed(2) +
+    " s";
+  $("#checks").textContent =
+    state === "ready"
+      ? "Key generated · EVM commit, Keccak-256 digest and reference decryption verified"
+      : state === "warming"
+        ? "No verified archive yet. You can navigate and fill in amounts."
+        : "Session unavailable. Retry on HTTPS or use the BSC tools.";
+}
+function gate() {
+  document
+    .querySelectorAll<HTMLButtonElement>(
+      'form:not([data-action="chain"]) button,[data-op="example"]',
+    )
+    .forEach((b) => {
+      b.disabled = busy || state !== "ready";
+      b.title = state === "ready" ? "" : "Requires a verified TFHE session";
+    });
+}
+
 function call(op: string, ...args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
     worker.onerror = () =>
@@ -138,8 +176,17 @@ function call(op: string, ...args: string[]): Promise<string> {
         Error("TFHE unavailable · check secure context and isolation headers"),
       );
     worker.onmessage = ({ data }) => {
-      if (op === "init" && data.progress === "runtime-ready") {
-        notify("Generating a private TFHE key on this device…", "wait");
+      if (op === "init" && data.progress) {
+        if (data.bytes) transferred = data.bytes;
+        phase(
+          data.progress === "download"
+            ? "TFHE · " + (transferred / 1048576).toFixed(1) + " MiB received"
+            : data.progress === "compile"
+              ? "Compiling TFHE…"
+              : data.progress === "key"
+                ? "Creating session key…"
+                : "Checking archive…",
+        );
         return;
       }
       if (data.error) return reject(Error(data.error));
@@ -153,7 +200,7 @@ function call(op: string, ...args: string[]): Promise<string> {
       args,
       tfhe:
         op === "init"
-          ? new URL("tfhe/tfhe.js", document.baseURI).href
+          ? new URL("tfhe/tfhe.js?v=" + __TFHE_VERSION__, document.baseURI).href
           : undefined,
     });
   });
@@ -187,7 +234,12 @@ function purchase() {
     '</div><hr class="rule">' +
     (!has("Ceiling")
       ? "<p>Scotland’s published glove contract was worth <strong>£50,700</strong>. Open a new procurement exercise with your own ceiling in test units.</p>" +
-        form("open", "Seal ceiling", input("Private ceiling"))
+        form("open", "Seal ceiling", input("Private ceiling")) +
+        (!has("Daily")
+          ? '<div class="example"><p>Try a ceiling of 5, offers of 4.5 and 4, limits of 5 and 10, then an invoice of 6. Local test units only.</p>' +
+            button("example", "Run example", "arrow-right", "link") +
+            "</div>"
+          : "")
       : has("Award")
         ? '<p>The lowest qualifying offer wins. Equal prices favor the first entry. A zero award means no offer qualified.</p><div class="sub">' +
           button("winner", "Read award", "key-round", "gold") +
@@ -283,10 +335,16 @@ function evidence() {
   const names = rows.map((r) => r.name);
   const menu = tab < 2 ? select(names, "Archived record") : "";
   const row = rows.find((r) => r.name === choice) ?? rows.at(-1);
-  if (!row) return "";
+  if (!row)
+    return (
+      '<section class="proof"><div>' +
+      title("Encrypted record", "lock-keyhole") +
+      '<p>Start with a ceiling of 5. Try offers of 4.5 and 4, then close the lot. Only the winning terms can be read.</p></div><div><h3>Access rules</h3><p class="sub">The buyer can read the award. The auditor needs a separate grant for each receipt. Offer amounts stay sealed.</p></div></section>'
+    );
   const canSee =
     row.name === "PPE 8036" ||
     row.name === "Award" ||
+    row.name === "Winner" ||
     row.name.startsWith("Receipt ");
   return (
     '<section class="proof"><div><div class="paneltitle"><h3>Encrypted record</h3>' +
@@ -310,7 +368,7 @@ function evidence() {
       ? button("hide", "Hide", "eye-off")
       : tab < 2 && canSee
         ? button("reveal", "Decrypt", "eye")
-        : tag("Sealed")) +
+        : tag(tab === 2 && row.granted ? "Granted" : "Sealed")) +
     '</div><div class="sub">' +
     (view
       ? '<output class="value" id="plain"></output>'
@@ -323,7 +381,11 @@ function evidence() {
               ? "Request the authorized output."
               : "Private input · no disclosure available.") +
         "</p>") +
-    "</div></div></section>"
+    '</div><div class="permissions" aria-label="Session read permissions"><span>Buyer <b>' +
+    (canSee ? "Allowed" : "Denied") +
+    "</b></span><span>Auditor <b>" +
+    (row.granted ? "Granted" : "Denied") +
+    "</b></span></div></div></section>"
   );
 }
 function chainView() {
@@ -343,6 +405,7 @@ function chainView() {
     spend: "Pay invoice",
     settle: "Process supplier",
     disclose: "Grant receipt access",
+    access: "Check receipt ACL",
     decrypt: "Decrypt receipt",
     pause: "Pause agent",
   };
@@ -378,6 +441,7 @@ function chainView() {
     title("Execution log", "fingerprint") +
     '<p>Need tBNB for gas? <a href="https://www.hackquest.io/faucets/97" target="_blank" rel="noopener noreferrer">HackQuest Faucet</a> · <a href="https://www.bnbchain.org/en/testnet-faucet" target="_blank" rel="noopener noreferrer">BNB Chain Faucet</a>. Use a public test address only. Payment tokens are separate.</p>' +
     '<div class="sub flex">' +
+    button("switch97", "Switch wallet to 97", "network") +
     button("runtime", "Check FHE runtime", "shield-check") +
     button("liveInput", "Verify test input", "network") +
     "</div><p>Verify test input encrypts one test unit with a disposable identity and checks it by read-only RPC. No wallet required.</p>" +
@@ -404,7 +468,10 @@ function draw() {
     (tab + 1);
   $("h1").innerHTML = page[2];
   $("#intro").textContent = page[3];
-  engrave(tab);
+  if ($("#seal").dataset.page !== String(tab)) {
+    engrave(tab);
+    $("#seal").dataset.page = String(tab);
+  }
   $("#mode").innerHTML =
     icon("arrow-left-right") + (tab === 4 ? "Local vault" : "BSC Testnet");
   $("#wallet").innerHTML =
@@ -447,18 +514,28 @@ function draw() {
     $("#route").textContent = route || proof || "No route prepared";
   if (document.querySelector("#grant") && grantTx)
     $("#grant").textContent = "Grant transaction · " + grantTx;
+  contextLabel();
+  gate();
+  createIcons({ icons });
+}
+function contextLabel() {
   $("#context").textContent =
     tab === 4
       ? "BNB Smart Chain · 97"
-      : "Session EVM · " +
-        short(address) +
-        " · key held in worker · reset on reload";
-  createIcons({ icons });
+      : !address
+        ? "Session EVM · no verified archive"
+        : "Session EVM · " +
+          short(address) +
+          " · key held in worker · reset on reload";
 }
 const ready = () =>
   tab === 4
     ? "BSC Testnet · wallet signatures required"
-    : "Local EVM · TFHE ciphertexts · comparisons run with the session key";
+    : state === "warming"
+      ? "Explore now · enter amounts while TFHE loads"
+      : state === "failed"
+        ? "Session unavailable · retry to enable encryption"
+        : "Local EVM · TFHE ciphertexts · comparisons run with the session key";
 function conceal() {
   if (handles.length) last = "";
   handles = [];
@@ -469,7 +546,7 @@ function change(j: number, carry = false) {
   tab = j;
   view = choice = route = grantTx = "";
   draw();
-  notify(ready());
+  notify(ready(), tab < 3 && state === "warming" ? "wait" : "ok");
 }
 async function run(op: string, args: string[] = []) {
   if (busy) return;
@@ -488,24 +565,27 @@ async function run(op: string, args: string[] = []) {
       ? "Encrypting a test unit and checking the proof on BSC 97…"
       : op === "chain"
         ? "Waiting for wallet or testnet confirmation…"
-        : op === "init"
-          ? "Loading TFHE for this session… The first download may take a minute."
-          : "Processing · " + op + "…",
+        : "Processing · " + op + "…",
     "wait",
   );
   try {
     let msg = ready();
-    if (op === "liveInput") {
+    if (op === "switch97") {
+      await (await import("./bsc")).switchTestnet();
+      msg = "BSC Testnet · 97 confirmed. Connect your wallet.";
+    } else if (op === "liveInput") {
       msg = await (await import("./zama")).verifyLiveInput();
     } else if (op === "runtime") {
-      await runtimeCheck();
+      await (await import("./bsc")).runtimeCheck();
       msg = "FHE runtime ready · TFHE and KMS loaded locally";
     } else if (op === "wallet") {
-      account = await connect();
+      account = await (await import("./bsc")).connect();
       msg = "Wallet connected · " + short(account);
     } else if (op === "chain") {
       conceal();
-      last = await execute(
+      last = await (
+        await import("./bsc")
+      ).execute(
         chain,
         args,
         account,
@@ -524,14 +604,16 @@ async function run(op: string, args: string[] = []) {
       }
       msg = "Wallet operation complete";
     } else if (op === "check") {
-      proof = await checkRoute();
+      proof = await (await import("../intents/quote.ts")).checkRoute();
       msg = proof;
     } else if (op === "prepare" || op === "quote") {
       const amount =
         privateAmount !== undefined
           ? String(privateAmount)
           : await call("read", choice);
-      const req = buildQuote(BigInt(amount));
+      const req = (await import("../intents/quote.ts")).buildQuote(
+        BigInt(amount),
+      );
       if (op === "prepare") {
         route =
           "Dry quote · mainnet USDC base units · " +
@@ -564,6 +646,23 @@ async function run(op: string, args: string[] = []) {
         route = "Minimum output · " + money(q.min) + " USDT";
         msg = "Confidential quote received · no transfer";
       }
+    } else if (op === "example") {
+      for (const [label, action, ...values] of [
+        ["Sealing ceiling", "open", "5"],
+        ["Sealing offer 01", "bid", "4.5"],
+        ["Sealing offer 02", "bid", "4"],
+        ["Closing lot", "close"],
+        ["Setting limits", "policy", "5", "10"],
+        ["Evaluating award", "settle"],
+        ["Evaluating invoice", "spend", "6", "Example"],
+      ]) {
+        notify(label + "…", "wait");
+        await call(action, ...values);
+      }
+      choice = "Award";
+      view = "";
+      msg =
+        "Example sealed · read the award, then compare Receipt Award and Receipt Example in Audit";
     } else if (op === "hide") view = "";
     else if (op === "reveal" || op === "audit" || op === "winner") {
       if (op === "winner") {
@@ -573,9 +672,13 @@ async function run(op: string, args: string[] = []) {
       view = "";
       const value = await call(op === "audit" ? "audit" : "read", choice);
       view =
-        choice === "PPE 8036"
-          ? "£" + Number(money(value)).toLocaleString("en-GB")
-          : money(value) + " units";
+        choice === "Winner"
+          ? value === "0"
+            ? "No qualifying bid"
+            : "Offer " + value.padStart(2, "0")
+          : choice === "PPE 8036"
+            ? "£" + Number(money(value)).toLocaleString("en-GB")
+            : money(value) + " units";
       if (choice === "Award" && op === "reveal") {
         const w = await call("read", "Winner");
         view =
@@ -590,8 +693,7 @@ async function run(op: string, args: string[] = []) {
     } else {
       view = "";
       const result = await call(op, ...args);
-      if (op === "init") choice = "PPE 8036";
-      else if (op === "spend" || op === "settle") {
+      if (op === "spend" || op === "settle") {
         choice = "Receipt " + (op === "settle" ? "Award" : args[1]);
         msg = result + " · receipt sealed";
       } else {
@@ -613,7 +715,7 @@ async function run(op: string, args: string[] = []) {
         ? "Test input unconfirmed · check RPC and relayer availability"
         : (e as { code?: string }).code === "ACTION_REJECTED"
           ? "Wallet request declined"
-          : op === "chain" || op === "wallet"
+          : op === "chain" || op === "wallet" || op === "switch97"
             ? /^(Switch|Deploy|No injected|Minutes|Unknown lot|No handle|Lot still|Wallet changed|Invalid|Connect wallet|Outside the uint64|Use a positive|Confirmation pending)/.test(
                 (e as Error).message,
               )
@@ -629,11 +731,14 @@ async function run(op: string, args: string[] = []) {
     document
       .querySelectorAll("[disabled]")
       .forEach((el) => el.removeAttribute("disabled"));
+    gate();
   }
 }
 document.addEventListener("click", (e) => {
   const b = (e.target as Element).closest("button");
   if (!b || busy) return;
+  if (b.disabled) return;
+  if (b.id === "retry" && state === "failed") return void warm();
   if (b.dataset.op === "bridge") return change(3, true);
   if (b.dataset.op === "conceal") {
     conceal();
@@ -648,6 +753,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("submit", (e) => {
   e.preventDefault();
   const form = e.target as HTMLFormElement;
+  if (busy || (form.dataset.action !== "chain" && state !== "ready")) return;
   const args = Array.from(form.querySelectorAll("input"), (i) =>
     i.value.trim(),
   );
@@ -661,14 +767,14 @@ document.addEventListener("change", (e) => {
   if (s.id === "records") {
     choice = s.value;
     view = route = grantTx = "";
-    notify(ready());
+    notify(ready(), tab < 3 && state === "warming" ? "wait" : "ok");
     draw();
   }
   if (s.id === "commands") {
     conceal();
     chain = s.value as Command;
     last = "";
-    notify(ready());
+    notify(ready(), tab < 3 && state === "warming" ? "wait" : "ok");
     draw();
   }
 });
@@ -692,5 +798,45 @@ for (const event of ["chainChanged", "accountsChanged", "disconnect"])
       notify("Wallet context changed · reconnect");
     }
   });
+async function warm() {
+  state = "warming";
+  started = performance.now();
+  transferred = 0;
+  $("#retry").hidden = true;
+  phase("Loading TFHE…");
+  if (tab < 3) notify(ready(), "wait");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    worker = new Worker(new URL("./worker.ts", import.meta.url), {
+      type: "module",
+    });
+    await Promise.race([
+      call("init"),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(Error("Session timeout")), 150000);
+      }),
+    ]);
+    state = "ready";
+    phase("TFHE verified");
+    performance.mark("vault-ready");
+    // Keep the active form, its unsent private input and focus in place.
+    const proofPanel = document.querySelector(".proof");
+    if (proofPanel && !busy) {
+      proofPanel.outerHTML = evidence();
+      createIcons({ icons });
+    }
+    contextLabel();
+  } catch {
+    worker?.terminate();
+    state = "failed";
+    phase("TFHE unavailable");
+    $("#retry").hidden = false;
+  } finally {
+    clearTimeout(timer);
+    gate();
+    if (tab < 3 && !busy) notify(ready(), state === "failed" ? "error" : "ok");
+  }
+}
 draw();
-void run("init");
+performance.mark("vault-interactive");
+void warm();

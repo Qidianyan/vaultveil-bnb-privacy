@@ -130,3 +130,27 @@ test("only read requests can retry a transport failure", () => {
   }
   assert.equal(canRetry("eth_call", { code: "CALL_EXCEPTION" }), false);
 });
+
+import { checkedInputs } from "../web/validation.ts";
+test("SDK input context must match active contract, chain, signer and arity", () => {
+  const scope = { contract: token, sender: executor, count: 1 };
+  const context = { ...scope, chain: "0x61" };
+  // Encoding fixtures only. These are never submitted to a verifier.
+  const handles = [id("encoded handle")];
+  assert.deepEqual(checkedInputs(scope, context, handles, "0x01"), [
+    ...handles,
+    "0x01",
+  ]);
+  for (const overrides of [
+    { contract: executor },
+    { sender: token },
+    { chain: "0x38" },
+  ])
+    assert.throws(() =>
+      checkedInputs(scope, { ...context, ...overrides }, handles, "0x01"),
+    );
+  for (const invalid of [[], [ZeroHash], ["0x12"], [...handles, ...handles]])
+    assert.throws(() => checkedInputs(scope, context, invalid, "0x01"));
+  for (const invalid of ["", "0x", "0x1", "not bytes"])
+    assert.throws(() => checkedInputs(scope, context, handles, invalid));
+});

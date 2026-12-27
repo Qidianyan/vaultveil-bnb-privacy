@@ -37,7 +37,23 @@
         <canvas id="seal" aria-hidden="true"></canvas>
       </section>
       <nav></nav>
-      <div id="notice" role="status" aria-live="polite">Loading VaultVeil…</div>
+      <div class="statusbar">
+        <details id="engine">
+          <summary><span id="phase">Starting session…</span></summary>
+          <div id="diagnostics">
+            <p id="runtime"></p>
+            <p id="checks"></p>
+            <p>
+              Session comparisons use a local key. BSC proofs and signed
+              disclosures are separate.
+            </p>
+          </div>
+        </details>
+        <button id="retry" hidden>Retry session</button>
+        <div id="notice" role="status" aria-live="polite">
+          Loading VaultVeil…
+        </div>
+      </div>
       <div id="desk"></div>
       <footer>
         <span id="context"></span

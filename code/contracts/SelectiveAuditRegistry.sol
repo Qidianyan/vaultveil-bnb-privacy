@@ -14,7 +14,9 @@ abstract contract Institution is ZamaBscConfig {
     constructor() {
         require(block.chainid == 97, "BSC testnet only");
     }
-    bool private enteredCall;
+    // Per-contract Cancun transient storage. Clear on every successful exit
+    // so sequential calls within a transaction remain independent.
+    bool transient private enteredCall;
     modifier guarded() {
         require(!enteredCall, "operation pending");
         enteredCall = true;

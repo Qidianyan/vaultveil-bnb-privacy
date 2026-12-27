@@ -188,3 +188,26 @@ test("UTC midnight boundary and independent receipt permissions", async () => {
   for (const name of ["Receipt a", "Receipt c"])
     await assert.rejects(s.action("audit", [name]), /denied/);
 });
+
+test("zero offer validation preserves numbering and the earliest tied winner", async () => {
+  const s = await session(lib);
+  await s.action("open", ["1"]);
+  await assert.rejects(s.action("bid", ["0"]), /uint64/);
+  assert.equal(s.rows.filter((r) => r.name.startsWith("Offer")).length, 0);
+  for (const price of ["1", "1"]) await s.action("bid", [price]);
+  await s.action("close", []);
+  assert.equal(await s.action("read", ["Winner"]), "1");
+  assert.equal(await s.action("read", ["Award"]), "1000000");
+});
+test("auditor display changes only on confirmed receipt grant", async () => {
+  const s = await fixture("5", ["3"]);
+  await s.action("policy", ["3", "6"]);
+  await s.action("settle", []);
+  await s.action("grant", ["Receipt Award"]);
+  assert.deepEqual(
+    s.rows.filter((r) => r.granted).map((r) => r.name),
+    ["Receipt Award"],
+  );
+  await assert.rejects(s.action("audit", ["Award"]), /denied/);
+  assert.equal(await s.action("audit", ["Receipt Award"]), "3000000");
+});

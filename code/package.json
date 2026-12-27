@@ -51,7 +51,10 @@
     "test:fork": "npm run compile && node --env-file-if-exists=.env scripts/fork.mjs",
     "selfcheck:97": "node scripts/selfcheck.mjs",
     "verify:release": "npm run compile && node --env-file-if-exists=.env scripts/network.mjs release",
-    "rehearse:97": "npm run compile && node tests/deploy-cli.mjs"
+    "rehearse:97": "npm run compile && node tests/deploy-cli.mjs",
+    "bench:97": "npm run compile && node scripts/gas.mjs",
+    "test:startup": "node tests/startup.mjs",
+    "deploy:97": "npm run deploy && npm run verify"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-node-test-runner": "3.1.3",

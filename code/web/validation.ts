@@ -81,3 +81,29 @@ export function lotDate(deadline: bigint) {
     ? new Date(Number(deadline) * 1000).toISOString()
     : deadline + " Unix seconds";
 }
+
+// Reject stale SDK work before offering a transaction to a wallet. This
+// checks context and encoding only. The host remains the proof verifier.
+export function checkedInputs(
+  scope: { contract: string; sender: string; count: number },
+  current: { contract: string; sender: string; chain: unknown },
+  handles: readonly string[],
+  proof: string,
+) {
+  requireTestnet(current.chain);
+  if (
+    getAddress(scope.contract) !== getAddress(current.contract) ||
+    getAddress(scope.sender) !== getAddress(current.sender)
+  )
+    throw Error("Wallet changed · generate fresh inputs");
+  if (
+    scope.count < 1 ||
+    handles.length !== scope.count ||
+    handles.some((h) => !isHexString(h, 32) || h === ZeroHash) ||
+    new Set(handles.map((h) => h.toLowerCase())).size !== handles.length ||
+    !isHexString(proof, true) ||
+    proof === "0x"
+  )
+    throw Error("Invalid encrypted input bundle");
+  return [...handles, proof];
+}
